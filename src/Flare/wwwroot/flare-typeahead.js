@@ -10,10 +10,11 @@ export function init(dotnetRef, root) {
     if (!root) return null;
     const id = crypto.randomUUID();
 
+    // Only an open dropdown has anything to close: don't call into .NET on every click on the
+    // page. The component renders data-flare-open while its dropdown is open.
     function onPointerDown(e) {
-        if (!root.contains(e.target)) {
-            dotnetRef.invokeMethodAsync('OnClickOutside');
-        }
+        if (!root.hasAttribute('data-flare-open') || root.contains(e.target)) return;
+        dotnetRef.invokeMethodAsync('OnClickOutside');
     }
 
     // Prevent default for Enter and comma so the browser doesn't insert ","
@@ -69,6 +70,20 @@ export function setText(container, text) {
     if (!container) return;
     const input = container.querySelector('input');
     if (input) input.value = text;
+}
+
+/**
+ * Called by the tag box a moment after its input lost focus, to drop unfinished text.
+ * Returns "cleared" when focus moved elsewhere on the page (the input is cleared),
+ * "focused" when focus came straight back (e.g. after a click on the box around the input),
+ * and "window" when only the window lost focus: the input keeps its text for the user's return.
+ */
+export function dropUnfinishedText(container) {
+    const input = container?.querySelector('input');
+    if (!input) return 'focused';
+    if (document.activeElement === input) return document.hasFocus() ? 'focused' : 'window';
+    input.value = '';
+    return 'cleared';
 }
 
 /**

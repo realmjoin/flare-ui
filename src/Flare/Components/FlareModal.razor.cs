@@ -21,11 +21,32 @@ public partial class FlareModal : ComponentBase, IAsyncDisposable
     private readonly string _titleId = $"flare-modal-title-{Guid.NewGuid():N}";
     private bool _disposed;
 
+    // What the current output shows. The overlays re-render on every Flare event (a toast, a
+    // loading update); re-rendering the modal then would hand the hosted component its
+    // parameters again and re-run its OnParametersSet. A modal's options never change, so it
+    // only renders again for a different instance.
+    private ModalInstance? _renderedInstance;
+    private bool _renderedHeadless;
+
     private bool HasTitle => !string.IsNullOrEmpty(Instance.Options.Title);
 
     protected override void OnInitialized()
     {
         _modalContext = new ModalContext(result => Close(result));
+
+        // The first render does not ask ShouldRender.
+        _renderedInstance = Instance;
+        _renderedHeadless = Headless;
+    }
+
+    protected override bool ShouldRender()
+    {
+        if (ReferenceEquals(Instance, _renderedInstance) && Headless == _renderedHeadless)
+            return false;
+
+        _renderedInstance = Instance;
+        _renderedHeadless = Headless;
+        return true;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

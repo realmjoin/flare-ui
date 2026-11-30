@@ -1,0 +1,41 @@
+@namespace Flare.Internal
+@using Flare
+@implements IDisposable
+
+@if (_service.IsLoadingBarActive)
+{
+    <FlareLoadingBar Active="true" Fixed="true" Headless="Options.Headless" />
+}
+
+@if (_service.LoadingToasts.Count > 0 || _service.Toasts.Count > 0)
+{
+    <div class="@ToastContainerClass()" role="region" aria-label="@Locale.Ui("notifications")">
+        @foreach (var lt in _service.LoadingToasts.ToList())
+        {
+            <FlareLoadingToast @key="lt.Id" Instance="lt" Headless="Options.Headless" />
+        }
+        @foreach (var toast in _service.Toasts.ToList())
+        {
+            <FlareToast @key="toast.Id"
+                        Instance="toast"
+                        Headless="Options.Headless"
+                        OnDismiss="() => _service.DismissToast(toast.Id)" />
+        }
+    </div>
+}
+
+@if (_service.ActiveModal is { } modal)
+{
+    <FlareModal @key="modal.Id"
+                Instance="modal"
+                Headless="Options.Headless"
+                OnClose="result => _service.CloseModal(result)" />
+}
+
+@if (_service.ActiveConfirm is { } confirm)
+{
+    <FlareConfirm @key="confirm.Id"
+                  Instance="confirm"
+                  Headless="Options.Headless"
+                  OnClose="confirmed => _service.CloseConfirm(confirmed)" />
+}

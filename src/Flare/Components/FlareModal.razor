@@ -20,7 +20,7 @@
             </div>
         }
         <div class="@(Headless ? null : "flare-modal-body")">
-            <CascadingValue Value="_modalContext">
+            <CascadingValue Value="_modalContext" IsFixed="true">
                 <DynamicComponent Type="Instance.ComponentType"
                                   Parameters="Instance.Options.Parameters" />
             </CascadingValue>

@@ -88,7 +88,7 @@ public interface IFlareService
 
     /// <summary>
     /// Raised whenever the internal state changes (e.g., a toast is added or removed).
-    /// Used by <see cref="FlareProvider"/> to trigger re-renders.
+    /// Used by <see cref="FlareProvider"/> to re-render its toasts, loading indicators and dialogs.
     /// </summary>
     event Action? OnChanged;
 }

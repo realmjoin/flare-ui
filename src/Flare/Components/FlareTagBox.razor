@@ -3,6 +3,7 @@
 @implements IAsyncDisposable
 
 <div class="@RootClass()"
+     data-flare-open="@_isOpen"
      @ref="_root"
      @onclick="FocusInput"
      @onfocusin="OpenIfSearchable">

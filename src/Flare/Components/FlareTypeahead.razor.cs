@@ -395,6 +395,7 @@ public partial class FlareTypeahead<TItem> : ComponentBase, IAsyncDisposable
     {
         InvokeAsync(() =>
         {
+            if (!_isOpen) return;
             CloseDropdown();
             StateHasChanged();
         });

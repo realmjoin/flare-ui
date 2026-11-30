@@ -299,8 +299,8 @@ public partial class FlareTagBox<TItem> : ComponentBase, IAsyncDisposable
             var comparer = ItemComparer;
             if (_values.Any(v => comparer.Equals(v, newItem)))
             {
-                _text = "";
                 CloseDropdown();
+                await ClearInputAsync();
                 return;
             }
 
@@ -323,13 +323,45 @@ public partial class FlareTagBox<TItem> : ComponentBase, IAsyncDisposable
         {
             await Task.Delay(150);
             if (!_disposed)
-                await InvokeAsync(() =>
-                {
-                    _text = "";
-                    CloseDropdown();
-                    StateHasChanged();
-                });
+                await InvokeAsync(DropUnfinishedTextAsync);
         });
+    }
+
+    // Unfinished text is dropped when focus leaves the box. The input is not bound to _text
+    // (see setText in flare-typeahead.js), so it has to be cleared too: otherwise it keeps
+    // showing the old text while Backspace, seeing no text, removes the last tag.
+    private async Task DropUnfinishedTextAsync()
+    {
+        if (_disposed) return;
+
+        if (_module is not null)
+        {
+            try
+            {
+                // "focused": focus came straight back (e.g. a click on the box), keep everything.
+                // "window": only the window lost focus, keep the text for the user's return.
+                var outcome = await _module.InvokeAsync<string>("dropUnfinishedText", _root);
+                if (outcome == "focused") return;
+                if (outcome == "cleared") _text = "";
+            }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException or TaskCanceledException or ObjectDisposedException) { }
+        }
+
+        CloseDropdown();
+        StateHasChanged();
+    }
+
+    // Clears _text together with the input, which is not bound to it.
+    private async Task ClearInputAsync()
+    {
+        _text = "";
+
+        try
+        {
+            if (_module is not null)
+                await _module.InvokeVoidAsync("setText", _root, "");
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or TaskCanceledException or ObjectDisposedException) { }
     }
 
     private async Task HandleTagKeyDown(KeyboardEventArgs e, TItem item)
@@ -428,9 +460,12 @@ public partial class FlareTagBox<TItem> : ComponentBase, IAsyncDisposable
     [JSInvokable]
     public void OnClickOutside()
     {
+        // Only closes the dropdown. Unfinished text is dropped on blur, which follows a click
+        // outside; clearing just _text here left the input showing it (Backspace then removed
+        // the last tag), and Escape, which also lands here, should keep the text anyway.
         InvokeAsync(() =>
         {
-            _text = "";
+            if (!_isOpen) return;
             CloseDropdown();
             StateHasChanged();
         });

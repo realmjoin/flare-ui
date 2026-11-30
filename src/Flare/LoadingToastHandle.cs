@@ -57,12 +57,23 @@ public sealed class LoadingToastHandle : IDisposable
     /// <param name="progress">Progress percentage (0–100). Pass <c>null</c> to show an indeterminate state.</param>
     public void Update(string? message = null, int? progress = null)
     {
-        if (message is not null)
+        var changed = false;
+
+        if (message is not null && message != State.Message)
+        {
             State.Message = message;
+            changed = true;
+        }
 
-        State.Progress = progress;
+        if (progress != State.Progress)
+        {
+            State.Progress = progress;
+            changed = true;
+        }
 
-        if (IsActive)
+        // Every notification re-renders the toasts, so a progress loop that reports the same
+        // value again (e.g. a percentage of many small chunks) costs nothing.
+        if (changed && IsActive)
             _notifyChanged();
     }
 

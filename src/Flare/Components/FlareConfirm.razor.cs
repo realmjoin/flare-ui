@@ -21,8 +21,30 @@ public partial class FlareConfirm : ComponentBase, IAsyncDisposable
     private readonly string _descId = $"flare-confirm-desc-{Guid.NewGuid():N}";
     private bool _disposed;
 
+    // What the current output shows. The overlays re-render on every Flare event; a confirm
+    // never changes after it opened, so it only renders again for a different instance.
+    private ConfirmInstance? _renderedInstance;
+    private bool _renderedHeadless;
+
     // Without a title the message itself names the dialog.
     private bool HasTitle => !string.IsNullOrEmpty(Instance.Title);
+
+    protected override void OnInitialized()
+    {
+        // The first render does not ask ShouldRender.
+        _renderedInstance = Instance;
+        _renderedHeadless = Headless;
+    }
+
+    protected override bool ShouldRender()
+    {
+        if (ReferenceEquals(Instance, _renderedInstance) && Headless == _renderedHeadless)
+            return false;
+
+        _renderedInstance = Instance;
+        _renderedHeadless = Headless;
+        return true;
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

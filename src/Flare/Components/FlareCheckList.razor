@@ -14,11 +14,11 @@
                    class="@(Headless ? null : "flare-checklist-search-input")"
                    placeholder="@Placeholder"
                    disabled="@Disabled"
-                   value="@_filterText"
+                   value="@_view.FilterText"
                    @oninput="HandleFilterInput"
                    onkeydown="if(event.key==='Enter')event.preventDefault()"
                    @onkeyup="HandleKeyUp" />
-            @if (!string.IsNullOrEmpty(_filterText) && !Disabled)
+            @if (_view.FilterText.Length > 0 && !Disabled)
             {
                 <button type="button"
                         class="@(Headless ? null : "flare-checklist-search-clear")"
@@ -49,20 +49,24 @@
                     ItemSize="ItemSize"
                     Context="row">
             <ItemContent>
-                @{ var item = row.Item; }
+                @{
+                    var item = row.Item;
+                    var selected = _view.IsSelected(item);
+                    var disabled = !selected && IsAtLimit;
+                }
                 <div @key="GetKey(item)"
                      id="@OptionId(row.Index)"
-                     class="@RowClass(item)"
+                     class="@RowClass(selected, disabled)"
                      role="option"
-                     aria-selected="@(IsSelected(item) ? "true" : "false")"
-                     aria-disabled="@(!IsSelected(item) && IsAtLimit ? "true" : null)"
+                     aria-selected="@(selected ? "true" : "false")"
+                     aria-disabled="@(disabled ? "true" : null)"
                      aria-setsize="@_totalCount"
                      aria-posinset="@(row.Index + 1)"
                      data-flare-active="@(row.Index == ActiveIndex ? "true" : null)"
                      @onclick="() => HandleRowClick(row)">
-                    <span class="@(Headless ? null : (IsSelected(item) ? "flare-checklist-check flare-checklist-checked" : "flare-checklist-check"))"
+                    <span class="@(Headless ? null : (selected ? "flare-checklist-check flare-checklist-checked" : "flare-checklist-check"))"
                           aria-hidden="true">
-                        @if (IsSelected(item))
+                        @if (selected)
                         {
                             <text>&#x2713;</text>
                         }
@@ -111,7 +115,7 @@
     @if (ShowCount)
     {
         <div class="@(Headless ? null : "flare-checklist-footer")" aria-live="polite">
-            @(MaxItems > 0 ? Locale.Ui("selectedMaxFormat", _selectedValues.Count, MaxItems) : Locale.Ui("selectedFormat", _selectedValues.Count))
+            @(MaxItems > 0 ? Locale.Ui("selectedMaxFormat", _view.Selected.Count, MaxItems) : Locale.Ui("selectedFormat", _view.Selected.Count))
         </div>
     }
 </div>

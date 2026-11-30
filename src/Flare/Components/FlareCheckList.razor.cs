@@ -56,6 +56,7 @@ public partial class FlareCheckList<TItem> : ComponentBase, IDisposable
 
     /// <summary>
     /// Determines equality between items. Defaults to <see cref="EqualityComparer{T}.Default"/>.
+    /// Its <c>GetHashCode</c> must agree with <c>Equals</c>: the selection is kept in a hash set.
     /// </summary>
     [Parameter] public IEqualityComparer<TItem>? Comparer { get; set; }
 
@@ -147,9 +148,8 @@ public partial class FlareCheckList<TItem> : ComponentBase, IDisposable
     // Rows handed out by ProviderFunc, by index — the only place a server-paged item can be
     // looked up again when it is toggled from the keyboard.
     private readonly Dictionary<int, TItem> _rowCache = [];
-    private string _filterText = "";
-    private List<TItem> _cachedItems = [];
-    private List<TItem> _selectedValues = [];
+    // Loaded items, filter text and selection, plus the cached list the virtualizer pages through.
+    private readonly CheckListView<TItem> _view = new();
     private int _totalCount;
     private bool _loading;
     private bool _searched;
@@ -166,7 +166,7 @@ public partial class FlareCheckList<TItem> : ComponentBase, IDisposable
 
     private IEqualityComparer<TItem> ItemComparer => Comparer ?? EqualityComparer<TItem>.Default;
 
-    private bool IsAtLimit => MaxItems > 0 && _selectedValues.Count >= MaxItems;
+    private bool IsAtLimit => MaxItems > 0 && _view.Selected.Count >= MaxItems;
 
     private int ActiveIndex => _totalCount == 0 ? -1 : Math.Min(_activeIndex, _totalCount - 1);
 
@@ -174,13 +174,18 @@ public partial class FlareCheckList<TItem> : ComponentBase, IDisposable
 
     protected override void OnParametersSet()
     {
-        if (!Values.SequenceEqual(_selectedValues, ItemComparer))
-        {
-            _selectedValues = Values.ToList();
+        _view.Comparer = ItemComparer;
+        _view.TextSelector = TextSelector;
+        _view.SelectedFirst = SelectedFirst;
+        _view.FilterLocally = Items is not null;
 
-            if (_searched && _selectedValues.Count > 0)
+        if (!_view.SelectionEquals(Values))
+        {
+            _view.SetSelection(Values);
+
+            if (_searched && _view.Selected.Count > 0)
             {
-                PatchMissingSelected();
+                _view.PatchMissingSelected();
                 _rowCache.Clear();
                 _needsRefresh = true;
             }
@@ -225,27 +230,20 @@ public partial class FlareCheckList<TItem> : ComponentBase, IDisposable
         try
         {
             if (SearchFunc is not null)
-            {
-                var results = await SearchFunc(_filterText, CancellationToken.None);
-                _cachedItems = results.ToList();
-            }
+                _view.SetSource(await SearchFunc(_view.FilterText, CancellationToken.None));
             else if (Items is not null)
-            {
-                _cachedItems = Items.ToList();
-            }
+                _view.SetSource(Items);
             else
-            {
-                _cachedItems = [];
-            }
+                _view.SetSource([]);
 
-            PatchMissingSelected();
-            _totalCount = GetFilteredItems().Count;
+            _view.PatchMissingSelected();
+            _totalCount = _view.Filtered.Count;
             _searched = true;
         }
         catch (TaskCanceledException) { }
         catch
         {
-            _cachedItems = [];
+            _view.SetSource([]);
             _totalCount = 0;
             _searched = true;
         }
@@ -261,9 +259,11 @@ public partial class FlareCheckList<TItem> : ComponentBase, IDisposable
         if (ProviderFunc is not null)
             return ProvideItemsFromServer(request);
 
-        var items = GetFilteredItems();
-        var page = items.Skip(request.StartIndex).Take(request.Count)
-            .Select((item, i) => new Row(request.StartIndex + i, item)).ToList();
+        var items = _view.Filtered;
+        var end = Math.Min(request.StartIndex + request.Count, items.Count);
+        var page = new List<Row>(Math.Max(0, end - request.StartIndex));
+        for (var i = request.StartIndex; i < end; i++)
+            page.Add(new Row(i, items[i]));
         return ValueTask.FromResult(new ItemsProviderResult<Row>(page, items.Count));
     }
 
@@ -273,8 +273,8 @@ public partial class FlareCheckList<TItem> : ComponentBase, IDisposable
 
         try
         {
-            if (_pinnedItems.Count == 0 && _selectedValues.Count > 0 && request.StartIndex == 0)
-                _pinnedItems = _selectedValues.ToList();
+            if (_pinnedItems.Count == 0 && _view.Selected.Count > 0 && request.StartIndex == 0)
+                _pinnedItems = _view.Selected.ToList();
 
             var pinCount = _pinnedItems.Count;
             var output = new List<TItem>();
@@ -290,7 +290,7 @@ public partial class FlareCheckList<TItem> : ComponentBase, IDisposable
 
                 // Over-fetch to compensate for pinned items that will be deduped out.
                 var fetchCount = remaining + pinnedSet.Count;
-                var result = await ProviderFunc!(_filterText, serverStart, fetchCount, request.CancellationToken);
+                var result = await ProviderFunc!(_view.FilterText, serverStart, fetchCount, request.CancellationToken);
                 if (request.CancellationToken.IsCancellationRequested)
                     return default;
 
@@ -327,46 +327,14 @@ public partial class FlareCheckList<TItem> : ComponentBase, IDisposable
         }
     }
 
-    private List<TItem> GetFilteredItems()
-    {
-        var items = _cachedItems;
-
-        if (Items is not null && !string.IsNullOrEmpty(_filterText))
-        {
-            var q = _filterText;
-            items = items.Where(i => GetText(i).Contains(q, StringComparison.OrdinalIgnoreCase)).ToList();
-        }
-
-        if (SelectedFirst)
-        {
-            var comparer = ItemComparer;
-            var selected = items.Where(i => _selectedValues.Any(v => comparer.Equals(v, i))).ToList();
-            var unselected = items.Where(i => !_selectedValues.Any(v => comparer.Equals(v, i))).ToList();
-            return [.. selected, .. unselected];
-        }
-
-        return items;
-    }
-
-    private void PatchMissingSelected()
-    {
-        if (_selectedValues.Count == 0) return;
-        var comparer = ItemComparer;
-        var missing = _selectedValues
-            .Where(v => !_cachedItems.Any(i => comparer.Equals(i, v)))
-            .ToList();
-        if (missing.Count > 0)
-            _cachedItems.InsertRange(0, missing);
-    }
-
     private async Task HandleFilterInput(ChangeEventArgs e)
     {
-        _filterText = e.Value?.ToString() ?? "";
+        _view.FilterText = e.Value?.ToString() ?? "";
         _activeIndex = -1;
 
         if (ProviderFunc is null && SearchFunc is null)
         {
-            _totalCount = GetFilteredItems().Count;
+            _totalCount = _view.Filtered.Count;
             _needsRefresh = true;
         }
         else
@@ -412,7 +380,7 @@ public partial class FlareCheckList<TItem> : ComponentBase, IDisposable
 
     private async Task HandleKeyUp(KeyboardEventArgs e)
     {
-        if (e.Key == "Escape" && !string.IsNullOrEmpty(_filterText))
+        if (e.Key == "Escape" && _view.FilterText.Length > 0)
             await ClearFilterAsync();
     }
 
@@ -423,7 +391,7 @@ public partial class FlareCheckList<TItem> : ComponentBase, IDisposable
 
     private async Task ClearFilterAsync()
     {
-        _filterText = "";
+        _view.FilterText = "";
         CancelDebounce();
         _searched = false;
         _pinnedItems = [];
@@ -495,7 +463,7 @@ public partial class FlareCheckList<TItem> : ComponentBase, IDisposable
         if (ProviderFunc is not null)
             return _rowCache.TryGetValue(index, out item!);
 
-        var items = GetFilteredItems();
+        var items = _view.Filtered;
         if (index < items.Count)
         {
             item = items[index];
@@ -524,21 +492,9 @@ public partial class FlareCheckList<TItem> : ComponentBase, IDisposable
     private async Task ToggleItem(TItem item)
     {
         if (Disabled) return;
+        if (!_view.Toggle(item, MaxItems)) return;
 
-        var comparer = ItemComparer;
-        var idx = _selectedValues.FindIndex(v => comparer.Equals(v, item));
-
-        if (idx >= 0)
-        {
-            _selectedValues.RemoveAt(idx);
-        }
-        else
-        {
-            if (IsAtLimit) return;
-            _selectedValues.Add(item);
-        }
-
-        await ValuesChanged.InvokeAsync(_selectedValues.AsReadOnly());
+        await ValuesChanged.InvokeAsync(_view.Selected.AsReadOnly());
         if (_fieldIdentifier is { } fi)
             EditContext!.NotifyFieldChanged(fi);
 
@@ -549,12 +505,6 @@ public partial class FlareCheckList<TItem> : ComponentBase, IDisposable
             _rowCache.Clear();
             _needsRefresh = true;
         }
-    }
-
-    private bool IsSelected(TItem item)
-    {
-        var comparer = ItemComparer;
-        return _selectedValues.Any(v => comparer.Equals(v, item));
     }
 
     private void CancelDebounce()
@@ -588,11 +538,9 @@ public partial class FlareCheckList<TItem> : ComponentBase, IDisposable
         }
     }
 
-    private string? RowClass(TItem item)
+    private string? RowClass(bool selected, bool disabled)
     {
         if (Headless) return null;
-        var selected = IsSelected(item);
-        var disabled = !selected && IsAtLimit;
         return (selected, disabled) switch
         {
             (true, _) => "flare-checklist-row flare-checklist-row-selected",
