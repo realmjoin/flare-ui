@@ -60,7 +60,8 @@
     top: 100%;
     left: 0;
     right: 0;
-    z-index: 50;
+    /* Counts within the list's stacking context only, like any z-index. */
+    z-index: var(--flare-typeahead-dropdown-z-index, var(--flare-dropdown-z-index, 50));
     margin-top: 0.25rem;
     max-height: 15rem;
     background: var(--flare-typeahead-bg, var(--flare-bg, #fff));
@@ -71,6 +72,28 @@
     padding: 0.25rem 0;
     list-style: none;
     animation: flare-typeahead-in 120ms ease-out;
+}
+
+/* Fixed and anchored to the field, so a scrolling container such as a modal body does not cut
+   the list off. It opens above the field when there is no room below, and hides when the field
+   scrolls out of view. The scope keeps each list on its own field. */
+@supports (anchor-scope: all) {
+    .flare-typeahead {
+        anchor-name: --flare-typeahead;
+        anchor-scope: --flare-typeahead;
+    }
+
+    .flare-typeahead-dropdown {
+        position: fixed;
+        position-anchor: --flare-typeahead;
+        position-try-fallbacks: flip-block;
+        position-visibility: anchors-visible;
+        top: anchor(bottom);
+        left: anchor(left);
+        right: anchor(right);
+        /* Fits above or below the field even on a short screen. */
+        max-height: min(15rem, 40dvh);
+    }
 }
 
 .flare-typeahead-option {

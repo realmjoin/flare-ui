@@ -20,12 +20,31 @@ document.addEventListener('keydown', (e) => {
     }
 });
 
-export function createFocusTrap(element, initialFocusSelector) {
+// A scrolling region with nothing focusable inside can only be scrolled from the keyboard when it
+// has focus itself. Chrome and Firefox make such a region focusable on their own, but the trap's
+// Tab cycling would skip it: keep it in the tab order while it scrolls. It stays there while
+// focused, so the trap still sees it as a boundary.
+function syncScrollRegion(region) {
+    if (!region) return;
+    // + 1: at fractional zoom the heights can differ by a rounding pixel.
+    const scrolls = region.scrollHeight > region.clientHeight + 1
+        && getComputedStyle(region).overflowY !== 'visible'
+        && !region.querySelector(FOCUSABLE);
+    if (scrolls) {
+        region.setAttribute('tabindex', '0');
+    } else if (document.activeElement !== region) {
+        region.removeAttribute('tabindex');
+    }
+}
+
+export function createFocusTrap(element, initialFocusSelector, scrollRegionSelector) {
     const previouslyFocused = document.activeElement;
+    const scrollRegion = scrollRegionSelector ? element.querySelector(scrollRegionSelector) : null;
 
     function handleKeyDown(e) {
         if (e.key !== 'Tab') return;
 
+        syncScrollRegion(scrollRegion);
         const focusable = [...element.querySelectorAll(FOCUSABLE)];
         if (focusable.length === 0) {
             e.preventDefault();
@@ -55,13 +74,19 @@ export function createFocusTrap(element, initialFocusSelector) {
 
     // Set initial focus — selector may point to a focusable element directly
     // (e.g. a button) or a container (e.g. modal body) to scope the search.
+    // A modal body that scrolls without focusable content takes the focus itself,
+    // so the arrow keys scroll it right away.
+    syncScrollRegion(scrollRegion);
     let target = initialFocusSelector ? element.querySelector(initialFocusSelector) : null;
     if (target && !target.matches(FOCUSABLE)) {
         target = target.querySelector(FOCUSABLE);
     }
     target ??= element.querySelector(FOCUSABLE);
 
-    try { target?.focus({ focusVisible: true }); } catch { /* element may be detached */ }
+    // The scroll region shows its focus frame only when the browser would (after keyboard use);
+    // forcing it would frame the whole body after every mouse click.
+    const options = target === scrollRegion ? undefined : { focusVisible: true };
+    try { target?.focus(options); } catch { /* element may be detached */ }
 
     return { element, handleKeyDown, previouslyFocused };
 }

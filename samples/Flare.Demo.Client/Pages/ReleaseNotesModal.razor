@@ -1,0 +1,49 @@
+@* Read-only and long enough to scroll: the modal header stays in place while the body scrolls.
+   Nothing in here is focusable, so the body itself takes the focus and the arrow keys scroll it. *@
+
+<p class="text-muted">Live on staging since Monday. Production follows after the canary window.</p>
+
+<h3 class="h6">Highlights</h3>
+<ul>
+    <li>Canary rollouts pause on their own when the error rate rises above the baseline.</li>
+    <li>Blue-green deploys keep the previous slot warm for 30 minutes, so a rollback takes seconds.</li>
+    <li>Deploy history shows who started each rollout and which services it touched.</li>
+    <li>Region rollouts run EU first, then US, with a health check between the waves.</li>
+</ul>
+
+<h3 class="h6">Improvements</h3>
+<ul>
+    <li>Service search in the deploy configuration answers within 50 ms for 200 services.</li>
+    <li>Rollback restores the configuration that was live, not only the build.</li>
+    <li>Slack notifications include a link to the failing health check.</li>
+    <li>The staging environment mirrors the production feature flags every night.</li>
+    <li>Build artifacts are kept for 90 days instead of 30.</li>
+    <li>Deploy logs stream while the rollout runs, without a page reload.</li>
+    <li>Health checks retry twice before a wave is marked as failed.</li>
+</ul>
+
+<h3 class="h6">Fixes</h3>
+<ul>
+    <li>A rollout no longer starts twice when the deploy button is pressed during a slow response.</li>
+    <li>Canary traffic is shifted in whole percent steps, which avoids rounding gaps under 1%.</li>
+    <li>The rollback button stays disabled while a deploy to the same environment is running.</li>
+    <li>Times in the history follow the browser's time zone.</li>
+    <li>Services with a slash in their name can be selected again.</li>
+    <li>A failed health check in one region no longer pauses the other regions.</li>
+</ul>
+
+<h3 class="h6">Breaking changes</h3>
+<ul>
+    <li>The <code>/api/deploy/log</code> endpoint returns at most 100 entries; page through older ones.</li>
+    <li>Deploy webhooks are signed with SHA-256. Rotate the secret before upgrading.</li>
+</ul>
+
+<h3 class="h6">Upgrade notes</h3>
+<p>
+    Upgrade staging first and let one canary rollout finish there. Then upgrade production during a
+    quiet window: running rollouts finish on the old version, new ones start on the new version.
+</p>
+<p class="mb-0">
+    The previous version stays available for a week. To return to it, roll back from the history and
+    restore the webhook secret you used before.
+</p>

@@ -58,8 +58,10 @@ public partial class FlareModal : ComponentBase, IAsyncDisposable
                 var module = await JS.GetFlareModuleAsync();
                 if (!_disposed)
                 {
+                    // The body is both where initial focus goes and the region that scrolls.
+                    var body = Headless ? null : ".flare-modal-body";
                     _trap = await module.InvokeAsync<IJSObjectReference>(
-                        "createFocusTrap", _dialog, Headless ? null : ".flare-modal-body");
+                        "createFocusTrap", _dialog, body, body);
                 }
             }
             catch (Exception ex) when (ex is JSDisconnectedException or TaskCanceledException or ObjectDisposedException or JSException) { }

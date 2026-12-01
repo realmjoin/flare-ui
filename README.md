@@ -161,6 +161,8 @@ Control modal sizing via CSS custom properties on `CssClass`:
 }
 ```
 
+A modal never grows past the viewport: when the content is taller, the header with the title and the close button stays in place and the body scrolls. The typeahead and tag box dropdowns are anchored to their field, so the scrolling body does not cut them off. Other dropdowns rendered inside the body, such as a Bootstrap dropdown, are clipped at its edge unless they position themselves outside it. Browsers without CSS anchor positioning (`anchor-scope`) keep the older behavior, where the whole dialog scrolls with the backdrop.
+
 ## Typeahead
 
 <table>
@@ -170,6 +172,8 @@ Control modal sizing via CSS custom properties on `CssClass`:
 A single-value autocomplete control that searches items as the user types. Open the role field in the member modal and it filters as you go.
 
 Keyboard: Arrow keys navigate, Enter selects, Escape/Tab closes.
+
+The suggestion list is anchored to the field: it opens above the field when there is no room below, and a scrolling container such as a modal body does not cut it off. It sits at `z-index: 50` within its stacking context. If a fixed header covers it, raise it with `--flare-dropdown-z-index` (typeahead and tag box) or `--flare-typeahead-dropdown-z-index` (typeahead only).
 
 </td>
 <td valign="top" width="46%">
@@ -233,6 +237,8 @@ Keyboard: Arrow keys navigate, Enter selects, Escape/Tab closes.
 A multi-select tagging control with typeahead search. Selected items appear as removable tags; the skills field in the same modal is the live example.
 
 Keyboard: Arrow keys navigate, Enter/Comma selects, Backspace removes last tag, Escape closes. Each tag is a button in the tab order; Enter, Space, Delete or Backspace removes the focused tag.
+
+The suggestion list is anchored to the field like the typeahead's. Its z-index follows `--flare-dropdown-z-index` or `--flare-tagbox-dropdown-z-index`.
 
 </td>
 </tr>
@@ -773,7 +779,7 @@ A few variables exist only per component: `--flare-confirm-message` (message tex
 
 The components follow the WAI-ARIA Authoring Practices patterns and are fully keyboard operable:
 
-- **Dialogs** (modal, confirm) trap focus, return it to the opener and close on Escape. A modal without a title is named by `ModalOptions.AriaLabel`.
+- **Dialogs** (modal, confirm) trap focus, return it to the opener and close on Escape. A modal without a title is named by `ModalOptions.AriaLabel`. A modal body that scrolls without focusable content joins the tab order (and takes the initial focus), so the arrow keys scroll it.
 - **Typeahead and tag box** are comboboxes with a listbox popup; the **check list** is a multi-select listbox, also when virtualized.
 - **Toasts** are live regions (`alert` for errors, `status` otherwise). The dismiss timer pauses while keyboard focus is inside a toast.
 - **Tooltips** on focusable elements (such as the inline clipboard) appear on focus as well as hover, are announced as the description of the focused element and close on Escape. The absolute-time tooltip of `FlareRelativeTime` / `FlareRelativeDay` sits on plain text; set `Focusable` (or `RelativeTimeFocusable` globally) to include it.

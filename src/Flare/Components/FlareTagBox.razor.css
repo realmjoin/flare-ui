@@ -86,13 +86,13 @@
     cursor: not-allowed;
 }
 
-/* Dropdown (same visual style as typeahead) */
+/* Dropdown (same visual style and anchoring as typeahead) */
 .flare-tagbox-dropdown {
     position: absolute;
     top: 100%;
     left: 0;
     right: 0;
-    z-index: 50;
+    z-index: var(--flare-tagbox-dropdown-z-index, var(--flare-dropdown-z-index, 50));
     margin-top: 0.25rem;
     max-height: 15rem;
     background: var(--flare-tagbox-bg, var(--flare-bg, #fff));
@@ -103,6 +103,24 @@
     padding: 0.25rem 0;
     list-style: none;
     animation: flare-typeahead-in 120ms ease-out;
+}
+
+@supports (anchor-scope: all) {
+    .flare-tagbox {
+        anchor-name: --flare-tagbox;
+        anchor-scope: --flare-tagbox;
+    }
+
+    .flare-tagbox-dropdown {
+        position: fixed;
+        position-anchor: --flare-tagbox;
+        position-try-fallbacks: flip-block;
+        position-visibility: anchors-visible;
+        top: anchor(bottom);
+        left: anchor(left);
+        right: anchor(right);
+        max-height: min(15rem, 40dvh);
+    }
 }
 
 .flare-tagbox-option {

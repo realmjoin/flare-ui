@@ -61,6 +61,7 @@
             <Armed>Confirm rollback</Armed>
         </FlareConfirmButton>
         <button class="btn btn-outline-primary" @onclick="Configure">Configure</button>
+        <button class="btn btn-outline-secondary" @onclick="ShowReleaseNotes">Release notes</button>
     </div>
 </section>
 
@@ -166,6 +167,9 @@
 
         await Flare.ToastAsync("Rolled back to v2.4.0.", ToastLevel.Warning);
     }
+
+    private Task ShowReleaseNotes() =>
+        Flare.ModalAsync<ReleaseNotesModal>(new ModalOptions { Title = "Release notes v2.5.0" });
 
     private async Task Configure()
     {
