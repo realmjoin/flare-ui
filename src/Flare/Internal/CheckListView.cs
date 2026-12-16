@@ -83,6 +83,15 @@ internal sealed class CheckListView<TItem>
         }
     }
 
+    /// <summary>
+    /// Whether a search result also lists the selected items it does not contain. Without a filter
+    /// text they are always listed.
+    /// </summary>
+    public bool KeepSelected { get; set; } = true;
+
+    /// <summary>Whether selected items that are not among the loaded ones are listed right now.</summary>
+    public bool ListsMissingSelected => KeepSelected || _filterLocally || _filterText.Length == 0;
+
     /// <summary>The selected items in selection order. Toggling changes this list in place.</summary>
     public List<TItem> Selected => _selected;
 
@@ -137,11 +146,11 @@ internal sealed class CheckListView<TItem>
 
     /// <summary>
     /// Puts selected items that are not among the loaded items in front of them, so every
-    /// selected item can be seen and deselected.
+    /// selected item can be seen and deselected. Does nothing unless <see cref="ListsMissingSelected"/>.
     /// </summary>
     public void PatchMissingSelected()
     {
-        if (_selected.Count == 0) return;
+        if (_selected.Count == 0 || !ListsMissingSelected) return;
 
         var loaded = new HashSet<TItem>(_source, _comparer);
         var missing = _selected.Where(v => !loaded.Contains(v)).ToList();

@@ -106,6 +106,14 @@ public partial class FlareCheckList<TItem> : ComponentBase, IDisposable
     /// <summary>Sort selected items to the top of the list. Defaults to false.</summary>
     [Parameter] public bool SelectedFirst { get; set; }
 
+    /// <summary>
+    /// Whether selected items stay in the list during a remote search (<see cref="SearchFunc"/>,
+    /// <see cref="ProviderFunc"/>) that does not find them. Defaults to true. Set it to false for long
+    /// selections, where they would bury the search result; they remain selected and are listed again
+    /// once the filter is cleared.
+    /// </summary>
+    [Parameter] public bool KeepSelectedInSearch { get; set; } = true;
+
     /// <summary>Maximum number of items that can be selected. 0 = unlimited. Defaults to 0.</summary>
     [Parameter] public int MaxItems { get; set; }
 
@@ -177,6 +185,7 @@ public partial class FlareCheckList<TItem> : ComponentBase, IDisposable
         _view.Comparer = ItemComparer;
         _view.TextSelector = TextSelector;
         _view.SelectedFirst = SelectedFirst;
+        _view.KeepSelected = KeepSelectedInSearch;
         _view.FilterLocally = Items is not null;
 
         if (!_view.SelectionEquals(Values))
@@ -273,7 +282,7 @@ public partial class FlareCheckList<TItem> : ComponentBase, IDisposable
 
         try
         {
-            if (_pinnedItems.Count == 0 && _view.Selected.Count > 0 && request.StartIndex == 0)
+            if (_pinnedItems.Count == 0 && _view.Selected.Count > 0 && request.StartIndex == 0 && _view.ListsMissingSelected)
                 _pinnedItems = _view.Selected.ToList();
 
             var pinCount = _pinnedItems.Count;

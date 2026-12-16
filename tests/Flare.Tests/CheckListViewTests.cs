@@ -227,4 +227,23 @@ public class CheckListViewTests
 
         Assert.Equal(["legacy", "retired", .. Services], view.Filtered);
     }
+
+    [Theory]
+    [InlineData(true, "c", false, true)]
+    [InlineData(false, "c", false, false)]
+    [InlineData(false, "", false, true)]
+    [InlineData(false, "legacy", true, true)]
+    public void Missing_selected_items_leave_only_a_search_result(bool keep, string filter, bool local, bool listed)
+    {
+        var view = View();
+        view.KeepSelected = keep;
+        view.FilterLocally = local;
+        view.FilterText = filter;
+        view.SetSelection(["legacy"]);
+
+        view.PatchMissingSelected();
+
+        Assert.Equal(listed, view.Filtered.Contains("legacy"));
+        Assert.True(view.IsSelected("legacy"));
+    }
 }

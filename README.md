@@ -355,6 +355,7 @@ A searchable, scrollable multi-select list with virtualized rendering. Uses Blaz
 | `ShowSearch` | `true` | Show/hide the filter input |
 | `ShowCount` | `false` | Show "N selected" footer |
 | `SelectedFirst` | `false` | Sort checked items to top |
+| `KeepSelectedInSearch` | `true` | Keep checked items listed when a remote search does not find them |
 | `MaxItems` | `0` | Max selectable items (`0` = unlimited) |
 | `LoadingText` | `"Loading…"` | Text shown while loading |
 | `NotFoundText` | `"No items found"` | Text shown when empty |
